@@ -210,6 +210,8 @@ node scripts/e2e-ui.mjs http://127.0.0.1:3000
 
 **线上实例**：https://flint-plum.vercel.app （Vercel + Neon Postgres，真实模型走服务器环境变量里的 DeepSeek 配置）
 
+> 已开启 Git 自动部署：推送到 GitHub 的 `main` 分支会自动触发 Vercel 生产部署。
+
 **推荐：Vercel（或任意 Node 托管）**
 
 1. 把仓库推到 GitHub 并设为 public（本仓库：https://github.com/YT-Proteus-bot/flint）；
