@@ -6,7 +6,7 @@
 
 | 提交项 | 链接 |
 |---|---|
-| 在线 Demo | 【待填写：部署后粘贴可访问地址】 |
+| 在线 Demo | https://flint-plum.vercel.app |
 | GitHub（public） | https://github.com/YT-Proteus-bot/flint |
 
 ---
@@ -79,10 +79,11 @@ Next.js Route Handlers（Node runtime）
 - [x] 生成物真实可用：5 个内置模板均为完整交互应用（待办、记账、投票、番茄钟、便签），使用 `localStorage`
 - [x] 对话式迭代：基于当前 HTML 继续修改，生成新版本
 - [x] 版本历史：列出每次指令与时间，当前版本标记，一键回滚
-- [x] 服务端持久化：项目、消息、快照、当前版本、分享标识
+- [x] 服务端持久化：项目、消息、快照、当前版本、分享标识；本地 JSON 文件 / 线上 Neon Postgres 双后端（配置 `DATABASE_URL` 自动切换）
 - [x] 分享链接：`/share/:slug` 只读访问
 - [x] 项目管理：新建、切换、重命名 API、删除（带确认）、刷新恢复
 - [x] 响应式：窄屏下侧边栏变抽屉，对话区与预览区上下排布
+- [x] 生产部署：Postgres 存储适配 + Vercel + Neon 已上线（https://flint-plum.vercel.app）
 - [x] 文档：README、本说明文档、界面截图
 - [x] 自动化验证：API 冒烟 + 真实浏览器 E2E
 
@@ -95,6 +96,8 @@ Next.js Route Handlers（Node runtime）
 | 浏览器 E2E | `node scripts/e2e-ui.mjs <url>` | 通过：生成→iframe 渲染→在应用内新增待办→刷新后数据仍在→对话迭代变蓝→版本历史回滚→分享→整页刷新恢复→删除返回首页 |
 | live 模式 | 本地 mock `/chat/completions` + 独立实例 | 通过：鉴权头、model、`response_format`、system+user 消息结构正确；迭代请求携带当前 HTML |
 | 模型设置 | 真实浏览器：打开弹窗→选预设→填 Key→保存→生成→刷新→清空 | 通过：保存后即时切到 live、接口仅回显掩码、刷新保持、留空保留已有 Key、清除回到演示模式 |
+| Postgres 存储 | 本地临时 PostgreSQL 18 集群 + 同一份冒烟测试 | 通过：自动建表；项目生成/列表/详情/回滚/分享/删除与设置读写全部命中数据库 |
+| 线上部署 | Vercel + Neon（https://flint-plum.vercel.app） | 通过：首页 200；`/api/settings` 为 env 源、DeepSeek 已生效；真实生成 9 秒返回「极简待办清单」；列表/详情/分享/删除均正常，删除后 404 |
 | 视觉 | `docs/screenshots/` | 首页、工作台、蓝色 v2、版本历史抽屉、模型设置弹窗 |
 
 ### 未做 / 已知限制（如实列出）
@@ -102,8 +105,7 @@ Next.js Route Handlers（Node runtime）
 - 未做注册登录、多租户与权限——题目明确「无需注册功能」，当前任何知道地址的人都能看到项目列表；
 - 生成不支持流式，模型较慢时需要等待；
 - 不支持生成多文件 React 工程；
-- **尚未部署到公网**：GitHub 源码仓库已公开（https://github.com/YT-Proteus-bot/flint），在线 Demo 链接待部署后填入上表；
-- 本地 JSON 存储不适用于 Vercel 这类无状态平台，需换 Postgres 或部署到带持久磁盘的 VPS；
+- 线上部署依赖 Vercel + Neon 免费额度；本地默认仍为 JSON 文件存储（无需数据库即可跑）；
 - 预览 iframe 与主站同源（为 `localStorage` 持久化），生产环境应迁移到独立子域；
 - 迭代只把「当前版本 HTML」作为上下文，不包含更早对话；长项目若变得很大，未来需要摘要或裁剪。
 
@@ -114,7 +116,7 @@ Next.js Route Handlers（Node runtime）
 | 优先级 | 事项 | 为什么 |
 |---|---|---|
 | **P0** | 流式生成（SSE + 增量渲染/骨架） | 直接改善最痛的第一体验；模型慢时用户能看见进展 |
-| **P0** | Postgres 存储适配器（Supabase / Neon）+ Vercel 部署 | 让在线链接长期稳定，解决无状态平台数据丢失 |
+| **已完成** | Postgres 存储适配器（Neon）+ Vercel 部署（https://flint-plum.vercel.app） | 让在线链接长期稳定，解决无状态平台数据丢失 |
 | **P0** | 生成失败的重试策略与更细的错误引导 | 减少真实模型下因 JSON/HTML 不完整导致的失败率 |
 | **P1** | 预览独立子域 + CSP，去掉主站同源 | 解决生成代码与主站同源的安全隐患 |
 | **P1** | 「重新生成」按钮（同指令换一版）与版本对比 | 迭代体验更完整 |

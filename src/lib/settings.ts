@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { ensureSchema, getPool, useDatabase } from "./db";
 
 /**
  * 模型配置：优先使用网页「模型设置」里保存的配置（data/settings.json），
@@ -41,17 +42,28 @@ function maskKey(key: string): string {
   return `${key.slice(0, 3)}…${key.slice(-4)}`;
 }
 
+function pickSettings(value: unknown): SavedModelSettings {
+  if (!value || typeof value !== "object") return {};
+  const obj = value as Record<string, unknown>;
+  return {
+    apiKey: typeof obj.apiKey === "string" ? obj.apiKey : undefined,
+    baseUrl: typeof obj.baseUrl === "string" ? obj.baseUrl : undefined,
+    model: typeof obj.model === "string" ? obj.model : undefined,
+  };
+}
+
 export async function readSavedSettings(): Promise<SavedModelSettings> {
+  if (useDatabase()) {
+    await ensureSchema();
+    const { rows } = await getPool().query<{ data: unknown }>(
+      "select data from flint_settings where id = $1",
+      ["model"],
+    );
+    return pickSettings(rows[0]?.data);
+  }
   try {
     const raw = await fs.readFile(SETTINGS_FILE, "utf8");
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== "object") return {};
-    const obj = parsed as Record<string, unknown>;
-    return {
-      apiKey: typeof obj.apiKey === "string" ? obj.apiKey : undefined,
-      baseUrl: typeof obj.baseUrl === "string" ? obj.baseUrl : undefined,
-      model: typeof obj.model === "string" ? obj.model : undefined,
-    };
+    return pickSettings(JSON.parse(raw));
   } catch (err: unknown) {
     if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return {};
     // JSON 损坏时按未配置处理，避免整个服务不可用
@@ -93,6 +105,16 @@ export async function saveModelSettings(input: {
   if (typeof input.baseUrl === "string") next.baseUrl = input.baseUrl.trim() || DEFAULT_BASE_URL;
   if (typeof input.model === "string") next.model = input.model.trim() || DEFAULT_MODEL;
 
+  if (useDatabase()) {
+    await ensureSchema();
+    await getPool().query(
+      "insert into flint_settings (id, data, updated_at) values ($1, $2::jsonb, now()) " +
+        "on conflict (id) do update set data = excluded.data, updated_at = now()",
+      ["model", JSON.stringify(next)],
+    );
+    return;
+  }
+
   await fs.mkdir(DATA_DIR, { recursive: true });
   const tmp = `${SETTINGS_FILE}.${randomBytes(4).toString("hex")}.tmp`;
   await fs.writeFile(tmp, JSON.stringify(next, null, 2), "utf8");
@@ -100,6 +122,11 @@ export async function saveModelSettings(input: {
 }
 
 export async function clearModelSettings(): Promise<void> {
+  if (useDatabase()) {
+    await ensureSchema();
+    await getPool().query("delete from flint_settings where id = $1", ["model"]);
+    return;
+  }
   await fs.rm(SETTINGS_FILE, { force: true });
 }
 

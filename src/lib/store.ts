@@ -1,12 +1,14 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { ensureSchema, getPool, useDatabase } from "./db";
 import type { Message, Project, ProjectSummary, Snapshot } from "./types";
 
 /**
- * 极简 JSON 文件存储：零外部依赖，本地与自托管部署开箱即用。
- * 写入通过临时文件 + rename 保证原子性，所有变更串行执行避免并发覆盖。
- * 部署到无状态平台（如 Vercel）时，把这一层换成 Postgres / Supabase 即可。
+ * 存储层：
+ * - 配置了 DATABASE_URL / POSTGRES_URL 时使用 Postgres（Vercel 等无状态平台必需）；
+ * - 否则回退到本地 JSON 文件：临时文件 + rename 原子写，串行队列避免并发覆盖。
+ * 表结构见 db.ts，首次访问自动创建。
  */
 
 interface Db {
@@ -80,6 +82,13 @@ function mutate<T>(fn: (db: Db) => T | Promise<T>): Promise<T> {
 }
 
 export async function listProjects(): Promise<ProjectSummary[]> {
+  if (useDatabase()) {
+    await ensureSchema();
+    const { rows } = await getPool().query<{ data: Project }>(
+      "select data from flint_projects order by updated_at desc",
+    );
+    return rows.map((r) => toSummary(normalizeProject(r.data)));
+  }
   const db = await readDb();
   return db.projects
     .map(toSummary)
@@ -87,29 +96,53 @@ export async function listProjects(): Promise<ProjectSummary[]> {
 }
 
 export async function getProject(id: string): Promise<Project | null> {
+  if (useDatabase()) {
+    await ensureSchema();
+    const { rows } = await getPool().query<{ data: Project }>(
+      "select data from flint_projects where id = $1",
+      [id],
+    );
+    return rows[0] ? normalizeProject(rows[0].data) : null;
+  }
   const db = await readDb();
   return db.projects.find((p) => p.id === id) ?? null;
 }
 
 export async function getProjectBySlug(slug: string): Promise<Project | null> {
   if (!slug) return null;
+  if (useDatabase()) {
+    await ensureSchema();
+    const { rows } = await getPool().query<{ data: Project }>(
+      "select data from flint_projects where data->>'shareSlug' = $1 limit 1",
+      [slug],
+    );
+    return rows[0] ? normalizeProject(rows[0].data) : null;
+  }
   const db = await readDb();
   return db.projects.find((p) => p.shareSlug === slug) ?? null;
 }
 
 export async function createProject(title = "未命名应用"): Promise<Project> {
+  const timestamp = now();
+  const project: Project = {
+    id: randomUUID(),
+    title,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    messages: [],
+    snapshots: [],
+    currentSnapshotId: null,
+    shareSlug: null,
+  };
+  if (useDatabase()) {
+    await ensureSchema();
+    await getPool().query(
+      "insert into flint_projects (id, data, updated_at) values ($1, $2::jsonb, $3)",
+      [project.id, JSON.stringify(project), timestamp],
+    );
+    return project;
+  }
   return mutate((db) => {
-    const timestamp = now();
-    const project: Project = {
-      id: randomUUID(),
-      title,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-      messages: [],
-      snapshots: [],
-      currentSnapshotId: null,
-      shareSlug: null,
-    };
     db.projects.push(project);
     return project;
   });
@@ -119,6 +152,35 @@ export async function updateProject(
   id: string,
   mutator: (project: Project) => void,
 ): Promise<Project | null> {
+  if (useDatabase()) {
+    await ensureSchema();
+    const client = await getPool().connect();
+    try {
+      await client.query("begin");
+      const found = await client.query<{ data: Project }>(
+        "select data from flint_projects where id = $1 for update",
+        [id],
+      );
+      if (!found.rows[0]) {
+        await client.query("rollback");
+        return null;
+      }
+      const project = normalizeProject(found.rows[0].data);
+      mutator(project);
+      project.updatedAt = now();
+      await client.query(
+        "update flint_projects set data = $2::jsonb, updated_at = $3 where id = $1",
+        [id, JSON.stringify(project), project.updatedAt],
+      );
+      await client.query("commit");
+      return project;
+    } catch (err) {
+      await client.query("rollback").catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
   return mutate((db) => {
     const project = db.projects.find((p) => p.id === id);
     if (!project) return null;
@@ -129,6 +191,11 @@ export async function updateProject(
 }
 
 export async function deleteProject(id: string): Promise<boolean> {
+  if (useDatabase()) {
+    await ensureSchema();
+    const result = await getPool().query("delete from flint_projects where id = $1", [id]);
+    return (result.rowCount ?? 0) > 0;
+  }
   return mutate((db) => {
     const before = db.projects.length;
     db.projects = db.projects.filter((p) => p.id !== id);

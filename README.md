@@ -13,7 +13,7 @@ Flint 是一个面向 ROOT 全栈岗位笔试的 **Atoms Demo**：用自然语�
 - **实时预览**：生成完成即在 iframe 沙箱中渲染，支持桌面 / 平板 / 手机三档宽度、重新载入、下载 HTML
 - **对话式迭代**：基于「当前版本 HTML」做最小修改，历史版本完整保留
 - **版本历史与一键回滚**：每次生成都是一个快照，随时恢复到任意一版
-- **数据持久化**：项目、消息、快照落盘（JSON 文件存储，原子写 + 串行队列）；生成的每个应用都用 `localStorage` 保存自己的数据
+- **数据持久化**：项目、消息、快照落盘——本地用 JSON 文件（原子写 + 串行队列），配置 `DATABASE_URL` 时自动切到 Postgres（线上 Vercel + Neon）；生成的每个应用都用 `localStorage` 保存自己的数据
 - **只读分享链接**：`/share/:slug` 公开访问，无需登录
 - **演示模式兜底**：没有配置模型 Key 时自动切换内置模板（待办 / 记账 / 投票 / 番茄钟 / 便签），整条链路依然可以完整演示
 - **无需注册**：打开即用
@@ -25,7 +25,7 @@ Flint 是一个面向 ROOT 全栈岗位笔试的 **Atoms Demo**：用自然语�
 | 框架 | Next.js 15（App Router）+ React 19 + TypeScript | 一个进程同时承载 UI 与 API，部署简单 |
 | 样式 | 手写全局 CSS（无 UI 库、无外链字体） | 零构建依赖、离线可用、视觉完全可控 |
 | 模型调用 | 原生 `fetch` 调 OpenAI 兼容 `/chat/completions` | 不绑定 SDK；JSON 模式优先，不支持时自动回退 |
-| 持久化 | JSON 文件（`data/flint.json`） | 零外部依赖；接口收拢在 `src/lib/store.ts`，可替换为 Postgres |
+| 持久化 | JSON 文件 / Postgres（Neon） | 未配置 `DATABASE_URL` 时用本地 JSON 文件；配置后自动切到 Postgres，线上 Vercel 使用 Neon |
 | 预览 | `<iframe srcDoc>` + `sandbox` | 生成物为单文件 HTML，无需打包器 |
 | 测试 | Node 脚本冒烟 + Playwright（系统 Chrome） | `scripts/smoke.mjs`、`scripts/e2e-ui.mjs` |
 
@@ -76,6 +76,7 @@ OPENAI_MODEL=gpt-4o-mini
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | 任意 OpenAI 兼容网关 |
 | `OPENAI_MODEL` | `gpt-4o-mini` | 生成模型 |
 | `FLINT_DATA_DIR` | `<项目>/data` | 数据文件目录 |
+| `DATABASE_URL`（或 `POSTGRES_URL`） | 空 | 配置后使用 Postgres 存储（表自动创建）；本地未配置时回退 JSON 文件 |
 
 > 演示模式只内置 5 个模板 + 改主色指令，用于无 Key 时验证链路；配置模型后才是完整的 AI 生成体验。
 
@@ -95,11 +96,11 @@ OPENAI_MODEL=gpt-4o-mini
 │  /share/[slug]     公开只读预览页                                │
 └───────────────┬─────────────────────────────┬──────────────────┘
                 │                             │
-        ┌───────▼────────┐           ┌────────▼─────────┐
-        │  src/lib/llm   │           │  src/lib/store   │
-        │ fetch 模型接口  │           │ data/flint.json  │
-        │ + 严格 JSON 解析│           │ 原子写 + 串行队列 │
-        │ + 演示模式回退  │           └──────────────────┘
+        ┌───────▼────────┐         ┌──────────────────────┐
+        │  src/lib/llm   │         │ store.ts + db.ts     │
+        │ fetch 模型接口  │         │ 本地 JSON / Postgres  │
+        │ + 严格 JSON 解析│         │ 由 DATABASE_URL 切换  │
+        │ + 演示模式回退  │         └──────────────────────┘
         └────────────────┘
 ```
 
@@ -148,7 +149,8 @@ src/
     icons.tsx                内联 SVG 图标
   lib/
     types.ts                 数据模型
-    store.ts                 JSON 文件存储（可替换）
+    db.ts                    Postgres 连接池 + 自动建表（配置 DATABASE_URL 后启用）
+    store.ts                 存储层：本地 JSON 文件 / Postgres 双后端
     llm.ts                   模型调用 + 提示词 + 解析 + 演示模式回退
     templates.ts             演示模式内置模板
     settings.ts              模型配置解析（网页设置优先，回退环境变量）
@@ -206,14 +208,17 @@ node scripts/e2e-ui.mjs http://127.0.0.1:3000
 
 ## 部署
 
+**线上实例**：https://flint-plum.vercel.app （Vercel + Neon Postgres，真实模型走服务器环境变量里的 DeepSeek 配置）
+
 **推荐：Vercel（或任意 Node 托管）**
 
-1. 把仓库推到 GitHub 并设为 public；
+1. 把仓库推到 GitHub 并设为 public（本仓库：https://github.com/YT-Proteus-bot/flint）；
 2. Vercel → Add New → Project → 导入仓库，框架自动识别 Next.js；
-3. 配置环境变量 `OPENAI_API_KEY`（以及可选的 `OPENAI_BASE_URL`、`OPENAI_MODEL`）；
-4. 部署完成后即可访问。
+3. 在项目 Storage / Marketplace 中添加 Neon（Postgres）并连接到项目，Vercel 会自动注入 `DATABASE_URL`、`POSTGRES_URL` 等环境变量；`src/lib/db.ts` 检测到后自动建表并切到数据库存储（未配置时回退本地 JSON 文件，适合本地开发）；
+4. 配置环境变量 `OPENAI_API_KEY`（以及可选的 `OPENAI_BASE_URL`、`OPENAI_MODEL`）；也可以部署后在页面「模型设置」里填，线上会存到数据库 `flint_settings` 表；
+5. 部署完成后即可访问。
 
-> **注意**：当前数据层是本地 JSON 文件。Vercel 等无状态平台的函数文件系统不持久，重启/多实例会丢失项目数据。若部署到 Vercel 且需要持久化，把 `src/lib/store.ts` 换成 Postgres（Supabase / Neon）实现即可，路由层无需改动。也可以部署到带持久磁盘的 VPS / Railway / Fly.io，并设置 `FLINT_DATA_DIR` 指向挂载卷。
+CLI 流程：`vercel link` → `vercel install neon` → `vercel env add ...` → `vercel deploy --prod`。
 
 **自托管 / VPS**
 
@@ -229,7 +234,7 @@ FLINT_DATA_DIR=/var/lib/flint OPENAI_API_KEY=... PORT=3000 pnpm start
 - 生成是非流式，长任务需要等待 15–40 秒（前端有阶段提示）；
 - 预览 iframe 加了 `allow-same-origin` 以支持生成应用用 `localStorage`，意味着生成代码与主站同源；演示场景可接受，生产环境应把预览放到独立子域；
 - 无账号体系，任何拿到链接的人都能看到项目列表与分享页；
-- JSON 文件存储适合演示规模，并发写入通过串行队列保证一致，但不适合多实例。
+- 本地 JSON 文件存储适合单机演示；线上已使用 Postgres（Neon），连接池按函数实例复用（max 5）。
 
 ## 后续规划
 
