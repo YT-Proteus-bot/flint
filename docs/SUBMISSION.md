@@ -7,7 +7,7 @@
 | 提交项 | 链接 |
 |---|---|
 | 在线 Demo | 【待填写：部署后粘贴可访问地址】 |
-| GitHub（public） | 【待填写：推送后粘贴仓库地址】 |
+| GitHub（public） | https://github.com/YT-Proteus-bot/flint |
 
 ---
 
@@ -102,7 +102,7 @@ Next.js Route Handlers（Node runtime）
 - 未做注册登录、多租户与权限——题目明确「无需注册功能」，当前任何知道地址的人都能看到项目列表；
 - 生成不支持流式，模型较慢时需要等待；
 - 不支持生成多文件 React 工程；
-- **尚未部署到公网、尚未推送 GitHub**：这两步需要你的账号凭据；本说明顶部两张表留待填写；
+- **尚未部署到公网**：GitHub 源码仓库已公开（https://github.com/YT-Proteus-bot/flint），在线 Demo 链接待部署后填入上表；
 - 本地 JSON 存储不适用于 Vercel 这类无状态平台，需换 Postgres 或部署到带持久磁盘的 VPS；
 - 预览 iframe 与主站同源（为 `localStorage` 持久化），生产环境应迁移到独立子域；
 - 迭代只把「当前版本 HTML」作为上下文，不包含更早对话；长项目若变得很大，未来需要摘要或裁剪。
