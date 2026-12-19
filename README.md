@@ -9,6 +9,7 @@ Flint 是一个面向 ROOT 全栈岗位笔试的 **Atoms Demo**：用自然语�
 ## 功能
 
 - **自然语言生成应用**：OpenAI / DeepSeek / OpenRouter 等任意 OpenAI 兼容接口（通过 `OPENAI_BASE_URL` 切换）
+- **网页内模型设置**：左下角「模型设置」（或首页底部「配置 API Key」）填 Key、Base URL、Model，保存即生效，无需重启；配置优先于环境变量
 - **实时预览**：生成完成即在 iframe 沙箱中渲染，支持桌面 / 平板 / 手机三档宽度、重新载入、下载 HTML
 - **对话式迭代**：基于「当前版本 HTML」做最小修改，历史版本完整保留
 - **版本历史与一键回滚**：每次生成都是一个快照，随时恢复到任意一版
@@ -44,7 +45,13 @@ pnpm dev          # http://localhost:3000
 pnpm build && pnpm start
 ```
 
+> 两种模型配置方式任选其一，**网页设置优先于环境变量**：
+> 1. **网页内配置（推荐，免重启）**：打开页面 → 左下角「模型设置」（或首页底部「配置 API Key 启用真实生成」）→ 点服务商快捷填入 → 填 Key → 「保存并启用」。状态变为「已连接模型」即生效。
+> 2. **环境变量**：按上面的 `.env.local` 方式填写，重启服务生效。
+
 ### 模型接入
+
+网页保存的配置写入 `data/settings.json`（已 gitignore，不入库），由 `src/lib/settings.ts` 读取；只有服务端持有完整 Key，`GET /api/settings` 只返回掩码（如 `sk-…3456`），页面不回显完整内容。清除网页配置后会回退到环境变量；两者都没有时进入演示模式。
 
 `.env.local` 示例（任一 OpenAI 兼容服务）：
 
@@ -125,6 +132,7 @@ src/
     share/[slug]/page.tsx    只读分享页
     api/
       generate/route.ts        生成 / 迭代
+      settings/route.ts        模型设置读取 / 保存 / 清除
       projects/route.ts        列表 / 创建
       projects/[id]/route.ts   详情 / 改名 / 删除
       projects/[id]/restore/route.ts  版本回滚
@@ -136,12 +144,14 @@ src/
     ChatPanel.tsx            对话区
     PreviewPane.tsx          预览工具栏 + iframe + 版本历史抽屉
     GeneratingOverlay.tsx    生成中状态
+    SettingsModal.tsx        网页内模型设置弹窗
     icons.tsx                内联 SVG 图标
   lib/
     types.ts                 数据模型
     store.ts                 JSON 文件存储（可替换）
     llm.ts                   模型调用 + 提示词 + 解析 + 演示模式回退
     templates.ts             演示模式内置模板
+    settings.ts              模型配置解析（网页设置优先，回退环境变量）
 scripts/
   smoke.mjs                  API 层冒烟测试
   e2e-ui.mjs                 真实浏览器端到端测试
@@ -154,6 +164,9 @@ docs/
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
+| `GET` | `/api/settings` | 读取当前模型配置状态（Key 仅返回掩码） |
+| `POST` | `/api/settings` | `{ apiKey?, baseUrl?, model? }` 保存并立即生效；Key 留空保留已保存的 Key |
+| `DELETE` | `/api/settings` | 清除网页保存的配置（回退环境变量 / 演示模式） |
 | `POST` | `/api/generate` | `{ prompt, projectId? }` → `{ project, mode }`；不带 `projectId` 且成功时创建新项目 |
 | `GET` | `/api/projects` | 项目摘要列表（按更新时间倒序） |
 | `POST` | `/api/projects` | `{ title? }` 创建空项目（UI 未直接使用，留给集成） |

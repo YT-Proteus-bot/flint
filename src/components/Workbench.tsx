@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import ChatPanel from "./ChatPanel";
 import Landing from "./Landing";
 import PreviewPane from "./PreviewPane";
+import SettingsModal from "./SettingsModal";
 import Sidebar from "./Sidebar";
 import { CloseIcon, MenuIcon } from "./icons";
 import type { GenerateMode } from "@/lib/llm";
@@ -48,6 +49,7 @@ export default function Workbench({
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const [mobileSidebar, setMobileSidebar] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const showToast = useCallback((text: string) => {
     setToast({ id: Date.now(), text });
@@ -225,6 +227,7 @@ export default function Workbench({
         onNew={handleNewProject}
         onSelect={handleSelectProject}
         onDelete={handleDeleteProject}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
 
       <main className="main">
@@ -256,7 +259,12 @@ export default function Workbench({
             </section>
           </div>
         ) : (
-          <Landing mode={mode} generating={generating} onGenerate={handleGenerate} />
+          <Landing
+            mode={mode}
+            generating={generating}
+            onGenerate={handleGenerate}
+            onOpenSettings={() => setSettingsOpen(true)}
+          />
         )}
 
         <button
@@ -283,6 +291,13 @@ export default function Workbench({
           {toast.text}
         </div>
       )}
+
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onModeChange={setMode}
+        onToast={showToast}
+      />
     </div>
   );
 }

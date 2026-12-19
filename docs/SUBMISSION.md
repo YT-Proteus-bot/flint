@@ -55,6 +55,7 @@ Next.js Route Handlers（Node runtime）
 | 预览安全 | iframe `sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin"` | 去掉 `allow-same-origin` 的严格隔离 | 生成的应用要用 `localStorage` 做数据持久化，必须同源；演示场景下生成物由自家模型产出，风险可接受。生产环境应把预览放到独立子域。 |
 | 无 Key 兜底 | **演示模式**：内置 5 个模板 + 改主色指令 | 没有 Key 就完全不可用 | 让评审随时能跑通全链路；界面与侧边栏都明示「演示模式」。配置 `OPENAI_API_KEY` 后切换真实生成（请求与提示词已用本地 mock 验证）。 |
 | 模型接入 | 原生 `fetch` 调 OpenAI 兼容 `/chat/completions` | 绑定某个 SDK / 单一供应商 | 换 `OPENAI_BASE_URL` 即切换 OpenAI / DeepSeek / OpenRouter；不增加依赖。 |
+| 模型配置入口 | **网页内「模型设置」** 保存到服务端 `data/settings.json`，优先于环境变量 | 只能靠改 `.env.local` 后重启 | 评审与普通用户都能自助接入；Key 只在服务端使用、接口仅返回掩码；环境变量仍可用，两者都没有时进入演示模式。 |
 
 ### 1.5 稳定性设计
 
@@ -71,6 +72,7 @@ Next.js Route Handlers（Node runtime）
 ### 已完成（全部有测试或截图验证）
 
 - [x] 首页：Hero、输入框、示例模板、演示模式提示
+- [x] 网页内模型设置：弹窗填写 API Key / Base URL / Model，服务商快捷预设，保存即生效（`data/settings.json`，优先于环境变量，接口只返回掩码）
 - [x] 生成应用：接入真实模型（OpenAI 兼容）与演示模式两条路径
 - [x] 工作台：左侧对话、右侧预览、顶部项目标题与模式标签
 - [x] 实时预览：iframe 渲染、桌面/平板/手机三档宽度、重新载入、下载 HTML
@@ -92,7 +94,8 @@ Next.js Route Handlers（Node runtime）
 | API 冒烟 | `node scripts/smoke.mjs <url>` | 通过：5 个模板生成、内嵌 JS 语法校验、迭代、回滚、分享、400/404、列表与删除 |
 | 浏览器 E2E | `node scripts/e2e-ui.mjs <url>` | 通过：生成→iframe 渲染→在应用内新增待办→刷新后数据仍在→对话迭代变蓝→版本历史回滚→分享→整页刷新恢复→删除返回首页 |
 | live 模式 | 本地 mock `/chat/completions` + 独立实例 | 通过：鉴权头、model、`response_format`、system+user 消息结构正确；迭代请求携带当前 HTML |
-| 视觉 | `docs/screenshots/` | 首页、工作台、蓝色 v2、版本历史抽屉 |
+| 模型设置 | 真实浏览器：打开弹窗→选预设→填 Key→保存→生成→刷新→清空 | 通过：保存后即时切到 live、接口仅回显掩码、刷新保持、留空保留已有 Key、清除回到演示模式 |
+| 视觉 | `docs/screenshots/` | 首页、工作台、蓝色 v2、版本历史抽屉、模型设置弹窗 |
 
 ### 未做 / 已知限制（如实列出）
 

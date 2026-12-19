@@ -1,15 +1,10 @@
+import { resolveModelConfig, type ModelConfig } from "./settings";
 import { demoGenerate } from "./templates";
 import type { GenerateOutput } from "./types";
 
-const DEFAULT_BASE_URL = "https://api.openai.com/v1";
-const DEFAULT_MODEL = "gpt-4o-mini";
 const REQUEST_TIMEOUT_MS = 110_000;
 
 export type GenerateMode = "live" | "demo";
-
-export function llmConfigured(): boolean {
-  return Boolean(process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY.trim());
-}
 
 const SYSTEM_PROMPT = `你是 Flint 的应用生成引擎。用户用自然语言描述一个网页应用，你把它变成一个可以立刻运行的单文件 HTML 应用。
 
@@ -76,10 +71,10 @@ function validateOutput(value: unknown): GenerateOutput {
   return { title, summary, html };
 }
 
-async function requestCompletion(messages: ChatMessage[]): Promise<string> {
-  const baseUrl = (process.env.OPENAI_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, "");
-  const model = process.env.OPENAI_MODEL || DEFAULT_MODEL;
-  const apiKey = (process.env.OPENAI_API_KEY || "").trim();
+async function requestCompletion(messages: ChatMessage[], config: ModelConfig): Promise<string> {
+  const baseUrl = config.baseUrl.replace(/\/+$/, "");
+  const model = config.model;
+  const apiKey = config.apiKey;
 
   async function call(useJsonMode: boolean): Promise<Response> {
     const controller = new AbortController();
@@ -142,7 +137,8 @@ async function requestCompletion(messages: ChatMessage[]): Promise<string> {
 }
 
 export async function generateApp({ prompt, currentHtml }: GenerateInput): Promise<GenerateResult> {
-  if (!llmConfigured()) {
+  const config = await resolveModelConfig();
+  if (!config) {
     return { output: demoGenerate({ prompt, currentHtml }), mode: "demo" };
   }
 
@@ -167,7 +163,7 @@ export async function generateApp({ prompt, currentHtml }: GenerateInput): Promi
             },
           ];
     try {
-      const raw = await requestCompletion(messages);
+      const raw = await requestCompletion(messages, config);
       const output = validateOutput(extractJson(raw));
       return { output, mode: "live" };
     } catch (err: unknown) {

@@ -40,10 +40,12 @@ export default function Landing({
   mode,
   generating,
   onGenerate,
+  onOpenSettings,
 }: {
   mode: GenerateMode;
   generating: boolean;
   onGenerate: (prompt: string) => Promise<boolean>;
+  onOpenSettings: () => void;
 }) {
   const [prompt, setPrompt] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -135,7 +137,10 @@ export default function Landing({
 
       {mode === "demo" && (
         <p className="demo-note">
-          当前为内置演示模式（未配置 OPENAI_API_KEY），配置模型后启用真实 AI 生成。
+          当前为内置演示模式（未配置模型）·{" "}
+          <button type="button" className="link-btn" onClick={onOpenSettings}>
+            配置 API Key 启用真实生成
+          </button>
         </p>
       )}
 

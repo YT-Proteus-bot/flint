@@ -1,6 +1,6 @@
 "use client";
 
-import { PlusIcon, SparkIcon, TrashIcon } from "./icons";
+import { PlusIcon, SettingsIcon, SparkIcon, TrashIcon } from "./icons";
 import type { GenerateMode } from "@/lib/llm";
 import type { ProjectSummary } from "@/lib/types";
 
@@ -25,6 +25,7 @@ export default function Sidebar({
   onNew,
   onSelect,
   onDelete,
+  onOpenSettings,
 }: {
   projects: ProjectSummary[];
   activeId: string | null;
@@ -34,6 +35,7 @@ export default function Sidebar({
   onNew: () => void;
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
+  onOpenSettings: () => void;
 }) {
   return (
     <>
@@ -98,10 +100,16 @@ export default function Sidebar({
         </div>
 
         <div className="sidebar-foot">
-          <div className="mode-badge">
+          <button
+            type="button"
+            className="mode-badge mode-btn"
+            onClick={onOpenSettings}
+            title="配置模型 API"
+          >
             <span className={`mode-dot ${mode === "live" ? "live" : ""}`} />
-            {mode === "live" ? "已连接模型" : "演示模式 · 未配置 Key"}
-          </div>
+            <span>{mode === "live" ? "已连接模型" : "演示模式 · 点击配置 API"}</span>
+            <SettingsIcon width={13} height={13} />
+          </button>
           <div className="sidebar-version">Flint v0.1 · ROOT 全栈笔试</div>
         </div>
       </aside>

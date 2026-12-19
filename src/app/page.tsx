@@ -1,5 +1,5 @@
 import Workbench from "@/components/Workbench";
-import { llmConfigured } from "@/lib/llm";
+import { resolveModelConfig } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +10,6 @@ export default async function HomePage({
 }) {
   const params = await searchParams;
   const initialProjectId = typeof params.p === "string" ? params.p : null;
-  const initialMode = llmConfigured() ? "live" : "demo";
+  const initialMode = (await resolveModelConfig()) ? "live" : "demo";
   return <Workbench initialProjectId={initialProjectId} initialMode={initialMode} />;
 }
