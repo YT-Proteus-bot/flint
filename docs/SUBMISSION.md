@@ -102,6 +102,7 @@ Snapshot(kind=react, files, entry) → usePreview → compileReactProject
 | live 模式（mock 模型） | 本地 mock `/chat/completions` 返回多文件 React JSON | 通过：解码 6 文件 React 工程、`max_tokens=8192`、`json_object`、鉴权头正确；迭代请求携带当前完整工程 JSON |
 | Postgres 存储 | 本地临时 PostgreSQL 18 集群 + 冒烟/设置读写 | 通过：自动建表，项目生成/列表/详情/回滚/分享/删除与设置读写均命中数据库 |
 | 线上部署 | Vercel + Neon + Git 自动部署 | 通过：首页 200、数据库持久化、分享、删除后 404；推送 `main` 后 Vercel 自动构建成功 |
+| 线上多文件 React（2026-12-21） | Chrome 访问生产域名（演示模式） | 通过：待办与 2048 均返回 8 文件 React 工程，esbuild-wasm 编译渲染、iframe 交互正常；`/esbuild.wasm` 与 `/vendor/*.js` 静态资产均 200；`docs/screenshots/prod-react.png` |
 | 视觉 | `docs/screenshots/` | `react-workbench.png`（多文件 React 工作台）、`react-files.png`（工程文件抽屉）等 |
 
 ### 未做 / 已知限制（如实列出）
