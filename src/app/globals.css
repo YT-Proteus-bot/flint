@@ -731,6 +731,37 @@ a {
   white-space: nowrap;
 }
 
+.demo-banner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 8px 18px;
+  border-bottom: 1px solid #f3d9b8;
+  background: #fdf1e3;
+  color: #8a5514;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.demo-banner button {
+  flex: none;
+  margin-left: auto;
+  padding: 5px 10px;
+  border: none;
+  border-radius: 8px;
+  background: #8a5514;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.demo-banner button:hover {
+  background: #6f430d;
+}
+
 .messages {
   flex: 1;
   min-height: 0;

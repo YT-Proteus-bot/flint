@@ -120,6 +120,27 @@ assert.equal(sharedPage.status, 200);
 assert.ok(sharedHtml.includes("Flint"), "分享页缺少品牌标识");
 console.log("✓ 分享页可访问：/share/" + share.data.shareSlug);
 
+// 4.5) 改名指令：项目标题、index.html <title> 与界面 <h1> 同步更新
+const rename = await call("/api/generate", {
+  method: "POST",
+  body: JSON.stringify({ projectId: first.id, prompt: "把标题改成「旅行清单」" }),
+});
+assert.equal(rename.status, 200);
+const renamed = rename.data.project;
+assert.equal(renamed.title, "旅行清单");
+assert.equal(renamed.snapshots.length, 3);
+const renamedFiles = renamed.snapshots[2].files;
+assert.ok(
+  renamedFiles.find((f) => f.path === "index.html").content.includes("<title>旅行清单</title>"),
+  "index.html 标题未更新",
+);
+assert.ok(
+  renamedFiles.some((f) => /<h1[^>]*>旅行清单<\/h1>/.test(f.content)),
+  "界面主标题未更新",
+);
+assert.equal(renamed.messages.length, 7);
+console.log("✓ 改名指令同步更新项目标题、index.html <title> 与界面 <h1>");
+
 // 5) 参数校验
 const empty = await call("/api/generate", { method: "POST", body: JSON.stringify({ prompt: "  " }) });
 assert.equal(empty.status, 400);

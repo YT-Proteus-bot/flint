@@ -50,6 +50,8 @@ export async function POST(req: NextRequest) {
       const snapshot = newSnapshot(output, prompt);
       project.snapshots.push(snapshot);
       project.currentSnapshotId = snapshot.id;
+      // 用户要求改名 / 模型给出新的应用名时，让项目标题同步更新
+      if (output.title && output.title !== "未命名应用") project.title = output.title;
     });
   } else {
     const created = await createProject(output.title);

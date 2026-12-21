@@ -104,6 +104,15 @@ try {
   await iterFrame.locator("h1", { hasText: "今日清单" }).waitFor({ timeout: 30000 });
   console.log("✓ React 快照迭代生成 v2 并正常编译预览");
 
+  // 改名指令：项目标题、预览标题、应用内主标题同步变化
+  await composer.fill("把标题改成「旅行清单」");
+  await composer.press("Enter");
+  await page.locator(".preview-title", { hasText: "旅行清单" }).waitFor({ timeout: 15000 });
+  await page.locator(".pill", { hasText: "3 个版本" }).waitFor({ timeout: 15000 });
+  await page.locator(".preview-foot", { hasText: "v3 / 3" }).waitFor({ timeout: 15000 });
+  await iterFrame.locator("h1", { hasText: "旅行清单" }).waitFor({ timeout: 30000 });
+  console.log("✓ 改名指令更新项目标题与预览主标题");
+
   const unexpected = consoleErrors.filter((e) => !/favicon|Failed to load resource/.test(e));
   assert.equal(unexpected.length, 0, "页面控制台错误：\n" + unexpected.join("\n"));
   console.log("\n多文件 React 端到端测试全部通过");

@@ -1048,6 +1048,67 @@ function pickDemo(prompt: string): DemoProject {
   return DEMOS.todo;
 }
 
+/** 从修改指令里识别「改名 / 改标题」请求，例如：改名为「旅行清单」、把标题改成 2048 极速版 */
+function extractRequestedTitle(prompt: string): string | null {
+  const patterns = [
+    /(?:改名(?:为|成|叫)?|重命名为|名字(?:改为|改成|换成)|标题(?:改为|改成|换成)|名称(?:改为|改成|换成)|应用名(?:改为|改成)|叫做|叫)\s*[:：]?\s*[「『"'“]?([^\n，。,.!?！？「」『』"'”]{1,30})/,
+    /rename(?: it)?(?: to)?\s+[「『"'“]?([^\n,.!?「」『』"'”]{1,30})/i,
+  ];
+  for (const pattern of patterns) {
+    const match = prompt.match(pattern);
+    if (!match || !match[1]) continue;
+    const value = match[1]
+      .trim()
+      .replace(/[」』"'”]+$/g, "")
+      .replace(/(?:吧|呀|哦|谢谢|。)$/u, "")
+      .trim();
+    if (!value || /^(什么|啥|成|为|一下)$/.test(value)) continue;
+    return value.slice(0, 24);
+  }
+  return null;
+}
+
+function deriveCurrentTitle(current: Snapshot): string {
+  if ((current.kind ?? "html") === "react" && current.files?.length) {
+    const indexFile = current.files.find((f) => f.path === "index.html");
+    const titleMatch = indexFile?.content.match(/<title>([^<]{1,60})<\/title>/i);
+    if (titleMatch && titleMatch[1].trim()) return titleMatch[1].trim().slice(0, 24);
+    for (const file of current.files) {
+      const heading = file.content.match(/<h1[^>]*>([^<]{1,40})<\/h1>/);
+      if (heading && heading[1].trim()) return heading[1].trim().slice(0, 24);
+    }
+  } else if (current.html) {
+    const match =
+      current.html.match(/<title>([^<]{1,60})<\/title>/i) ??
+      current.html.match(/<h1[^>]*>([^<]{1,40})<\/h1>/i);
+    if (match && match[1].trim()) return match[1].trim().slice(0, 24);
+  }
+  return "演示应用";
+}
+
+function renameTitleInFiles(files: ProjectFile[], nextTitle: string): ProjectFile[] {
+  const safeHtml = nextTitle.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const safeJsx = nextTitle.replace(/[<>{}]/g, "").trim() || "我的应用";
+  let headingReplaced = false;
+
+  return files.map((file) => {
+    if (file.path === "index.html") {
+      return {
+        ...file,
+        content: file.content.replace(/<title>[^<]*<\/title>/i, "<title>" + safeHtml + "</title>"),
+      };
+    }
+    if (!headingReplaced && /\.(jsx|tsx|js|ts)$/.test(file.path) && /<h1[\s>]/.test(file.content)) {
+      const replaced = file.content.replace(/<h1([^>]*)>[\s\S]*?<\/h1>/, "<h1$1>" + safeJsx + "</h1>");
+      if (replaced !== file.content) {
+        headingReplaced = true;
+        return { ...file, content: replaced };
+      }
+    }
+    return file;
+  });
+}
+
 export function demoGenerate(input: {
   prompt: string;
   current: Snapshot | null;
@@ -1055,17 +1116,44 @@ export function demoGenerate(input: {
   const { prompt, current } = input;
 
   if (current) {
+    const nextTitle = extractRequestedTitle(prompt);
     if ((current.kind ?? "html") === "react" && current.files?.length) {
+      const currentTitle = deriveCurrentTitle(current);
+      if (nextTitle) {
+        return {
+          title: nextTitle,
+          summary:
+            "演示模式：已将标题改为「" +
+            nextTitle +
+            "」（已更新页面标题与主标题文案）。配置有效的模型 Key 后可执行任意修改指令。",
+          kind: "react",
+          files: renameTitleInFiles(current.files, nextTitle),
+          entry: current.entry ?? "src/main.jsx",
+        };
+      }
       return {
-        title: "演示应用",
+        title: currentTitle,
         summary: "演示模式：当前未调用模型，保留已有的多文件 React 工程。配置有效的模型 Key 后可执行任意修改指令。",
         kind: "react",
         files: current.files,
         entry: current.entry ?? "src/main.jsx",
       };
     }
+    const currentTitle = deriveCurrentTitle(current);
+    if (nextTitle && current.html) {
+      const safeHtml = nextTitle.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const html = current.html
+        .replace(/<title>[^<]*<\/title>/i, "<title>" + safeHtml + "</title>")
+        .replace(/<h1([^>]*)>[\s\S]*?<\/h1>/, "<h1$1>" + safeHtml + "</h1>");
+      return {
+        title: nextTitle,
+        summary: "演示模式：已将标题改为「" + nextTitle + "」。配置有效的模型 Key 后可执行任意修改指令。",
+        kind: "html",
+        html,
+      };
+    }
     return {
-      title: "演示应用",
+      title: currentTitle,
       summary: "演示模式：当前未调用模型，保留已有的单文件 HTML 版本。配置有效的模型 Key 后可执行任意修改指令。",
       kind: "html",
       html: current.html ?? "",

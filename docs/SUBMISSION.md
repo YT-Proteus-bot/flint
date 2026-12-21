@@ -84,6 +84,7 @@ Snapshot(kind=react, files, entry) → usePreview → compileReactProject
 - [x] **多文件工程查看与下载**：文件抽屉显示 8 个文件并可查看源码；下载 React 工程 `.zip`
 - [x] **演示模式多文件工程**：无可用 Key 时内置「待办清单」「2048」两个 8 文件 React 工程（界面标注演示模式）
 - [x] **对话式迭代**：携带当前完整工程 JSON，返回新快照；旧版本完整保留
+- [x] **改名 / 标题同步**：提交改名指令时，项目标题、`index.html` 的 `<title>` 与界面主标题 `<h1>` 同步更新（真实模型路径由提示词约束更新；演示模式下内置规则同样处理）
 - [x] **版本历史与一键回滚**
 - [x] **服务端持久化**：项目、消息、快照、版本、分享标识；本地 JSON 文件 / 线上 Neon Postgres 双后端（`DATABASE_URL` 自动切换）
 - [x] **只读分享链接**：`/share/:slug` 服务端输出快照，客户端编译渲染（React 与旧 HTML 均可）
@@ -99,6 +100,7 @@ Snapshot(kind=react, files, entry) → usePreview → compileReactProject
 | 生产构建 | `pnpm build` | 通过（Next.js 15.5.31，类型检查通过） |
 | API 冒烟 | `node scripts/smoke.mjs <url>`（演示模式） | 通过：三种请求均生成 8 文件 React 工程、入口与子组件齐全、迭代/回滚/分享/400/404/删除全部正确 |
 | 浏览器 E2E | `node scripts/e2e-react.mjs <url>`（Chrome） | 通过：生成 → esbuild-wasm 编译 → iframe 新增待办并刷新持久化 → 文件抽屉 8 文件且能看 App.jsx → 2048 可玩 → 分享页编译渲染 → 迭代 v2 |
+| 改名指令 | API 冒烟 + 浏览器 E2E：提交「把标题改成「旅行清单」」 | 通过：项目标题、预览顶部标题、`index.html` `<title>`、界面 `<h1>` 全部同步更新；演示模式与真实模型路径均覆盖 |
 | live 模式（mock 模型） | 本地 mock `/chat/completions` 返回多文件 React JSON | 通过：解码 6 文件 React 工程、`max_tokens=8192`、`json_object`、鉴权头正确；迭代请求携带当前完整工程 JSON |
 | Postgres 存储 | 本地临时 PostgreSQL 18 集群 + 冒烟/设置读写 | 通过：自动建表，项目生成/列表/详情/回滚/分享/删除与设置读写均命中数据库 |
 | 线上部署 | Vercel + Neon + Git 自动部署 | 通过：首页 200、数据库持久化、分享、删除后 404；推送 `main` 后 Vercel 自动构建成功 |

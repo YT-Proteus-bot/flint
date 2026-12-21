@@ -11,7 +11,7 @@ const SYSTEM_PROMPT = `你是 Flint 的应用生成引擎，把用户的自然�
 输出要求（必须严格遵守）：
 - 只输出一个 JSON 对象，不要 markdown 代码围栏，不要任何额外解释文字。
 - JSON 结构固定为：
-  {"title": "不超过 12 个字的简洁应用名", "summary": "一句面向用户的中文说明，说清楚这次做了什么", "kind": "react", "entry": "src/main.jsx", "files": [{"path": "src/main.jsx", "content": "文件源码"}, ...]}
+  {"title": "不超过 20 个字的简洁应用名", "summary": "一句面向用户的中文说明，说清楚这次做了什么", "kind": "react", "entry": "src/main.jsx", "files": [{"path": "src/main.jsx", "content": "文件源码"}, ...]}
 - files 必须是完整的多文件 React 工程，至少包含这些文件：
   - index.html：根 HTML 页面，包含 <div id="root"></div> 与 <script type="module" src="/src/main.jsx"></script>
   - package.json：常规 Vite + React 工程描述（仅作展示，预览时不会执行 npm install）
@@ -41,6 +41,7 @@ const SYSTEM_PROMPT = `你是 Flint 的应用生成引擎，把用户的自然�
 
 迭代要求：
 - 如果用户消息里提供了「当前工程（JSON）」，在它基础上做最小必要修改，保留没有被要求改动的功能、文案和视觉风格。
+- 如果用户要求改名 / 改标题，请同时更新 JSON 的 title 字段、index.html 的 <title> 以及界面中可见的主标题（例如 <h1> 文案），其余功能保持不变。
 - 修改后返回更新后的完整 files 数组（所有文件都要带上，不要只返回修改过的文件），并保持 kind 为 "react"。`;
 
 export interface GenerateInput {

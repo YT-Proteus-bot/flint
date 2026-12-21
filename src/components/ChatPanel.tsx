@@ -14,11 +14,13 @@ export default function ChatPanel({
   generating,
   mode,
   onSend,
+  onOpenSettings,
 }: {
   project: Project;
   generating: boolean;
   mode: GenerateMode;
   onSend: (prompt: string) => Promise<boolean>;
+  onOpenSettings: () => void;
 }) {
   const [value, setValue] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -44,6 +46,15 @@ export default function ChatPanel({
         </div>
         <span className="pill">{project.snapshots.length} 个版本</span>
       </header>
+
+      {mode === "demo" && (
+        <div className="demo-banner" role="status">
+          <span>演示模式：当前使用内置 React 模板，未调用模型。填入有效 Key 后启用真实 AI 生成。</span>
+          <button type="button" onClick={onOpenSettings}>
+            配置 Key
+          </button>
+        </div>
+      )}
 
       <div className="messages" ref={scrollRef}>
         {project.messages.length === 0 && (

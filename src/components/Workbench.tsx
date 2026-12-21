@@ -246,6 +246,7 @@ export default function Workbench({
                 generating={generating}
                 mode={mode}
                 onSend={handleGenerate}
+                onOpenSettings={() => setSettingsOpen(true)}
               />
             </section>
             <section className="preview-pane">
