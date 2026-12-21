@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
 
   let result;
   try {
-    result = await generateApp({ prompt, currentHtml: current?.html ?? null });
+    result = await generateApp({ prompt, current });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "生成失败，请重试";
     return NextResponse.json({ error: message }, { status: 502 });
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
     savedProject = await updateProject(existing.id, (project) => {
       project.messages.push(newMessage("user", prompt));
       project.messages.push(newMessage("assistant", output.summary));
-      const snapshot = newSnapshot(output.html, prompt);
+      const snapshot = newSnapshot(output, prompt);
       project.snapshots.push(snapshot);
       project.currentSnapshotId = snapshot.id;
     });
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
       project.title = output.title;
       project.messages.push(newMessage("user", prompt));
       project.messages.push(newMessage("assistant", output.summary));
-      const snapshot = newSnapshot(output.html, prompt);
+      const snapshot = newSnapshot(output, prompt);
       project.snapshots.push(snapshot);
       project.currentSnapshotId = snapshot.id;
     });

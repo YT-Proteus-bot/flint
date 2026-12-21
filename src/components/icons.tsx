@@ -149,3 +149,12 @@ export function SettingsIcon(props: IconProps) {
     </Base>
   );
 }
+
+export function FilesIcon(props: IconProps) {
+  return (
+    <Base {...props}>
+      <path d="M13.5 3H6.5A1.5 1.5 0 0 0 5 4.5v13A1.5 1.5 0 0 0 6.5 19h9a1.5 1.5 0 0 0 1.5-1.5V7.5L13.5 3z" />
+      <path d="M13.5 3v4.5H18M8.5 12h5M8.5 15h5" />
+    </Base>
+  );
+}

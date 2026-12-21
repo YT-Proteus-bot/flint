@@ -108,7 +108,7 @@ export default function ChatPanel({
           />
           <div className="composer-row">
             <span className="composer-hint">
-              {mode === "demo" ? "演示模式：支持改主色等简单指令" : "Enter 发送 · Shift + Enter 换行"}
+              {mode === "demo" ? "演示模式 · 配置有效 Key 后支持任意修改" : "Enter 发送 · Shift + Enter 换行"}
             </span>
             <button
               type="submit"

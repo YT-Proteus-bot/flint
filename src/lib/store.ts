@@ -207,6 +207,23 @@ export function newMessage(role: Message["role"], content: string): Message {
   return { id: randomUUID(), role, content, createdAt: now() };
 }
 
-export function newSnapshot(html: string, label: string): Snapshot {
-  return { id: randomUUID(), html, label, createdAt: now() };
+export function newSnapshot(
+  data: {
+    html?: string;
+    kind?: Snapshot["kind"];
+    files?: Snapshot["files"];
+    entry?: string;
+  },
+  label: string,
+): Snapshot {
+  const kind = data.kind ?? ((data.files && data.files.length > 0) ? "react" : "html");
+  return {
+    id: randomUUID(),
+    html: data.html ?? "",
+    kind,
+    files: kind === "react" ? data.files : undefined,
+    entry: kind === "react" ? (data.entry || "src/main.jsx") : undefined,
+    label,
+    createdAt: now(),
+  };
 }

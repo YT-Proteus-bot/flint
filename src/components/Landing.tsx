@@ -72,7 +72,7 @@ export default function Landing({
           <em>下一个应用。</em>
         </h1>
         <p className="hero-sub">
-          描述你想要的工具，Flint 把它变成可交互、可使用的网页应用。
+          描述你想要的工具，Flint 把它变成可交互、可下载源码的多文件 React 工程。
           不满意就继续说，直到它长成你想要的样子。
         </p>
       </div>

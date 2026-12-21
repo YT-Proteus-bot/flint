@@ -2,15 +2,18 @@
 
 import { useEffect, useState } from "react";
 import GeneratingOverlay from "./GeneratingOverlay";
+import { usePreview } from "./usePreview";
 import {
   CheckIcon,
   CloseIcon,
   DesktopIcon,
   DownloadIcon,
+  FilesIcon,
   HistoryIcon,
   PhoneIcon,
   RefreshIcon,
   ShareIcon,
+  SparkIcon,
   TabletIcon,
 } from "./icons";
 import type { GenerateMode } from "@/lib/llm";
@@ -33,6 +36,17 @@ function formatStamp(iso: string): string {
   });
 }
 
+function triggerDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export default function PreviewPane({
   project,
   generating,
@@ -48,6 +62,8 @@ export default function PreviewPane({
 }) {
   const [device, setDevice] = useState<Device>("desktop");
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
+  const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [frameKey, setFrameKey] = useState(0);
   const [copied, setCopied] = useState(false);
 
@@ -59,22 +75,42 @@ export default function PreviewPane({
     ? project.snapshots.findIndex((s) => s.id === current.id) + 1
     : 0;
 
+  const preview = usePreview(current);
+  const kind = current?.kind ?? "html";
+  const isReact = kind === "react";
+  const files = current?.files ?? [];
+  const activePath =
+    selectedPath && files.some((f) => f.path === selectedPath)
+      ? selectedPath
+      : (current?.entry ?? files[0]?.path ?? null);
+  const activeFile = files.find((f) => f.path === activePath) ?? null;
+
   useEffect(() => {
     setHistoryOpen(false);
+    setFilesOpen(false);
+    setSelectedPath(null);
     setCopied(false);
   }, [project.id]);
 
-  const downloadHtml = () => {
+  useEffect(() => {
+    setHistoryOpen(false);
+    setFilesOpen(false);
+  }, [current?.id]);
+
+  const downloadProject = async () => {
     if (!current) return;
-    const blob = new Blob([current.html], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${project.title || "app"}.html`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (!isReact) {
+      triggerDownload(
+        new Blob([current.html], { type: "text/html;charset=utf-8" }),
+        `${project.title || "app"}.html`,
+      );
+      return;
+    }
+    const JSZip = (await import("jszip")).default;
+    const zip = new JSZip();
+    for (const file of files) zip.file(file.path, file.content);
+    const blob = await zip.generateAsync({ type: "blob" });
+    triggerDownload(blob, `${project.title || "app"}-react.zip`);
   };
 
   const shareProject = async () => {
@@ -99,6 +135,7 @@ export default function PreviewPane({
           <span className={`mode-tag ${mode}`}>
             {mode === "demo" ? "演示模式" : "AI 实时生成"}
           </span>
+          {isReact && <span className="kind-tag">多文件 React · {files.length} 文件</span>}
         </div>
 
         <div className="preview-tools">
@@ -137,15 +174,39 @@ export default function PreviewPane({
           >
             <RefreshIcon width={15} height={15} />
           </button>
+
+          {isReact && (
+            <button
+              type="button"
+              className={`tool-btn file-tool ${filesOpen ? "active" : ""}`}
+              title="查看多文件 React 工程源码"
+              onClick={() => {
+                setFilesOpen((v) => !v);
+                setHistoryOpen(false);
+              }}
+            >
+              <FilesIcon width={15} height={15} />
+              <span>{files.length}</span>
+            </button>
+          )}
+
           <button
             type="button"
             className={`tool-btn ${historyOpen ? "active" : ""}`}
             title="版本历史"
-            onClick={() => setHistoryOpen((v) => !v)}
+            onClick={() => {
+              setHistoryOpen((v) => !v);
+              setFilesOpen(false);
+            }}
           >
             <HistoryIcon width={15} height={15} />
           </button>
-          <button type="button" className="tool-btn" title="下载 HTML" onClick={downloadHtml}>
+          <button
+            type="button"
+            className="tool-btn"
+            title={isReact ? "下载 React 工程 (.zip)" : "下载 HTML"}
+            onClick={() => void downloadProject()}
+          >
             <DownloadIcon width={15} height={15} />
           </button>
           <button type="button" className="tool-btn" title="生成分享链接" onClick={() => void shareProject()}>
@@ -160,14 +221,32 @@ export default function PreviewPane({
 
       <div className="preview-stage">
         <div className="frame-wrap" style={{ width: DEVICE_WIDTH[device] }}>
-          {current ? (
+          {preview.status === "ready" ? (
             <iframe
-              key={`${current.id}-${frameKey}`}
+              key={`${current?.id ?? "none"}-${frameKey}`}
               title={`${project.title} 预览`}
-              srcDoc={current.html}
+              srcDoc={preview.html}
               sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin"
               className="preview-frame"
             />
+          ) : preview.status === "compiling" ? (
+            <div className="compile-state">
+              <div className="compile-card">
+                <span className="gen-spark">
+                  <SparkIcon width={24} height={24} />
+                </span>
+                <strong>正在编译多文件 React 工程</strong>
+                <p>{files.length} 个文件 · 浏览器内 esbuild 打包中</p>
+              </div>
+            </div>
+          ) : preview.status === "error" ? (
+            <div className="compile-state">
+              <div className="compile-error-card">
+                <strong>React 工程编译失败</strong>
+                <p>生成的代码存在语法或导入错误。可以在左侧发送「请修复编译错误，并输出完整工程」让模型重新生成。</p>
+                <pre>{preview.error}</pre>
+              </div>
+            </div>
           ) : (
             <div className="no-preview">还没有可预览的内容</div>
           )}
@@ -226,6 +305,44 @@ export default function PreviewPane({
             </aside>
           </>
         )}
+
+        {filesOpen && current && isReact && (
+          <>
+            <div className="drawer-backdrop" onClick={() => setFilesOpen(false)} />
+            <aside className="history-drawer files-drawer" aria-label="工程文件">
+              <div className="history-head">
+                <div>
+                  <p className="eyebrow">PROJECT FILES</p>
+                  <h2>工程文件 · {files.length}</h2>
+                  <p className="files-sub">
+                    React + Vite 风格多文件工程 · 入口 {current.entry ?? "src/main.jsx"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="tool-btn"
+                  aria-label="关闭工程文件"
+                  onClick={() => setFilesOpen(false)}
+                >
+                  <CloseIcon width={15} height={15} />
+                </button>
+              </div>
+              <div className="file-tabs">
+                {files.map((f) => (
+                  <button
+                    key={f.path}
+                    type="button"
+                    className={`file-tab ${activePath === f.path ? "on" : ""}`}
+                    onClick={() => setSelectedPath(f.path)}
+                  >
+                    {f.path}
+                  </button>
+                ))}
+              </div>
+              <pre className="code-view">{activeFile?.content ?? ""}</pre>
+            </aside>
+          </>
+        )}
       </div>
 
       <footer className="preview-foot">
@@ -234,7 +351,11 @@ export default function PreviewPane({
           {current ? ` · v${currentIndex} / ${project.snapshots.length}` : ""}
         </span>
         <span>
-          {current ? `${Math.max(1, Math.round(current.html.length / 1024))} KB · 单文件 HTML` : ""}
+          {current
+            ? isReact
+              ? `${files.length} 个文件 · 多文件 React 工程（源码可查看 / 下载 zip）`
+              : `${Math.max(1, Math.round(current.html.length / 1024))} KB · 单文件 HTML`
+            : ""}
         </span>
       </footer>
     </>

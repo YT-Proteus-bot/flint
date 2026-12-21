@@ -4,13 +4,17 @@
   "private": true,
   "description": "Flint — 一句话生成可交互网页应用的 AI Native Demo",
   "scripts": {
+    "predev": "node scripts/prepare-runtime.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/prepare-runtime.mjs",
     "build": "next build",
     "start": "next start",
     "smoke": "node scripts/smoke.mjs",
-    "e2e": "node scripts/e2e-ui.mjs"
+    "e2e": "node scripts/e2e-react.mjs"
   },
   "dependencies": {
+    "esbuild-wasm": "^0.28.2",
+    "jszip": "^3.10.2",
     "next": "^15.5.0",
     "pg": "^8.23.1",
     "react": "^19.1.0",
@@ -22,6 +26,8 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "playwright-core": "^1.66.1",
+    "react-dom18": "npm:react-dom@18.3.1",
+    "react18": "npm:react@18.3.1",
     "typescript": "^5.7.0"
   }
 }

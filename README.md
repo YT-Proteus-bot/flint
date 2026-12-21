@@ -2,164 +2,157 @@
 
 > 一句话，敲出你的下一个应用。
 
-Flint 是一个面向 ROOT 全栈岗位笔试的 **Atoms Demo**：用自然语言描述你想要的工具，智能体生成一个可交互的单文件网页应用并实时渲染；继续用对话迭代，每个版本都可回溯，生成的应用自带 `localStorage` 数据持久化，还可一键生成只读分享链接。
+Flint 是一个面向 ROOT 全栈岗位笔试的 **Atoms Demo**：用自然语言描述你想要的工具，智能体生成一个**完整的多文件 React 工程**（`index.html`、`package.json`、`src/main.jsx`、`src/App.jsx`、`src/components/*.jsx`、`src/styles.css` 等），在浏览器内用 esbuild-wasm 直接打包并实时渲染为可交互应用——不需要在服务器上 `npm install`。支持继续用对话迭代、每个版本可回溯、只读分享链接，生成的应用自带 `localStorage` 数据持久化。
 
-![工作台](docs/screenshots/workbench.png)
+![多文件 React 工作台](docs/screenshots/react-workbench.png)
+
+![工程文件抽屉](docs/screenshots/react-files.png)
 
 ## 功能
 
-- **自然语言生成应用**：OpenAI / DeepSeek / OpenRouter 等任意 OpenAI 兼容接口（通过 `OPENAI_BASE_URL` 切换）
-- **网页内模型设置**：左下角「模型设置」（或首页底部「配置 API Key」）填 Key、Base URL、Model，保存即生效，无需重启；配置优先于环境变量
-- **实时预览**：生成完成即在 iframe 沙箱中渲染，支持桌面 / 平板 / 手机三档宽度、重新载入、下载 HTML
-- **对话式迭代**：基于「当前版本 HTML」做最小修改，历史版本完整保留
-- **版本历史与一键回滚**：每次生成都是一个快照，随时恢复到任意一版
-- **数据持久化**：项目、消息、快照落盘——本地用 JSON 文件（原子写 + 串行队列），配置 `DATABASE_URL` 时自动切到 Postgres（线上 Vercel + Neon）；生成的每个应用都用 `localStorage` 保存自己的数据
-- **只读分享链接**：`/share/:slug` 公开访问，无需登录
-- **演示模式兜底**：没有配置模型 Key 时自动切换内置模板（待办 / 记账 / 投票 / 番茄钟 / 便签），整条链路依然可以完整演示
-- **无需注册**：打开即用
+- **多文件 React 工程生成**：模型返回 `{ title, summary, kind: "react", entry, files: [{path, content}] }`，默认要求包含 `index.html`、`package.json`、`src/main.jsx`、`src/App.jsx`、至少一个 `src/components/*.jsx`、`src/styles.css`；支持 `.jsx` / `.tsx`
+- **浏览器内编译与实时预览**：`esbuild-wasm` 在浏览器里解析相对导入并打包，`react` / `react-dom` 解析到自托管的 React 18 UMD，产物注入 iframe `srcDoc`；编译错误会显示文件名、行列与原因
+- **工程文件查看与下载**：预览工具栏显示文件数，抽屉内可逐个查看 8+ 个文件的源码；一键下载 React 工程 `.zip`
+- **对话式迭代**：把当前完整工程文件 JSON 交给模型做最小必要修改，返回新版本；历史快照完整保留
+- **版本历史与一键回滚**
+- **数据持久化**：项目、消息、快照落盘——本地用 JSON 文件（原子写 + 串行队列），配置 `DATABASE_URL` / `POSTGRES_URL` 时自动切到 Postgres（线上 Vercel + Neon）；每个生成的应用用 `localStorage` 保存自己的数据
+- **只读分享链接**：`/share/:slug` 公开访问，分享页同样会在浏览器内编译并渲染 React 工程
+- **网页内模型设置**：左下角「模型设置」填写 API Key、Base URL、Model，保存即生效；Key 只保存在服务端，接口仅返回掩码；也支持环境变量
+- **演示模式兜底**：没有可用模型 Key 时，内置多文件 React 工程模板（待办清单、2048，均 8 个文件、可直接交互），整条链路仍可完整演示
+- **向后兼容**：历史遗留的单文件 HTML 快照仍可直接预览与下载
 
 ## 技术栈
 
 | 层 | 选型 | 说明 |
 |---|---|---|
-| 框架 | Next.js 15（App Router）+ React 19 + TypeScript | 一个进程同时承载 UI 与 API，部署简单 |
-| 样式 | 手写全局 CSS（无 UI 库、无外链字体） | 零构建依赖、离线可用、视觉完全可控 |
-| 模型调用 | 原生 `fetch` 调 OpenAI 兼容 `/chat/completions` | 不绑定 SDK；JSON 模式优先，不支持时自动回退 |
-| 持久化 | JSON 文件 / Postgres（Neon） | 未配置 `DATABASE_URL` 时用本地 JSON 文件；配置后自动切到 Postgres，线上 Vercel 使用 Neon |
-| 预览 | `<iframe srcDoc>` + `sandbox` | 生成物为单文件 HTML，无需打包器 |
-| 测试 | Node 脚本冒烟 + Playwright（系统 Chrome） | `scripts/smoke.mjs`、`scripts/e2e-ui.mjs` |
+| 框架 | Next.js 15（App Router）+ React 19 + TypeScript | 一个进程同时承载 UI 与 API |
+| 生成模型 | OpenAI 兼容 `/chat/completions`（OpenAI / DeepSeek / OpenRouter…） | 原生 `fetch`，JSON 模式 + 输出校验 + 重试 |
+| 浏览器编译 | `esbuild-wasm` 0.28 + React 18.3.1 UMD（`react18` / `react-dom18` 别名） | wasm 与 UMD 文件自托管在 `public/`，零 CDN、无需服务端构建 |
+| 下载打包 | `jszip` | 把生成的工程文件打成 zip 下载 |
+| 样式 | 手写全局 CSS（无 UI 库、无外链字体） | 离线可用、视觉完全可控 |
+| 持久化 | JSON 文件 / Postgres（`pg`） | 未配置 `DATABASE_URL` 用本地文件；线上 Vercel 用 Neon |
+| 测试 | Node 冒烟 + Playwright（系统 Chrome） | `scripts/smoke.mjs`、`scripts/e2e-react.mjs` |
 
 ## 快速开始
 
-要求 Node.js 20+（开发时使用 Node 24）。包管理器用 pnpm 或 npm 均可。
+要求 Node.js 20+（开发时使用 Node 24）。
 
 ```bash
-pnpm install
-
-# 可选：接入真实模型。不配置时自动进入演示模式。
-cp .env.example .env.local
-# 编辑 .env.local，填入 OPENAI_API_KEY（以及可选的 BASE_URL / MODEL）
-
-pnpm dev          # http://localhost:3000
+pnpm install          # 安装依赖（含 esbuild-wasm、jszip、react18/react-dom18 别名）
+pnpm dev              # http://localhost:3000；predev 会把 wasm 与 React UMD 复制到 public/
 # 或生产模式
 pnpm build && pnpm start
 ```
 
-> 两种模型配置方式任选其一，**网页设置优先于环境变量**：
-> 1. **网页内配置（推荐，免重启）**：打开页面 → 左下角「模型设置」（或首页底部「配置 API Key 启用真实生成」）→ 点服务商快捷填入 → 填 Key → 「保存并启用」。状态变为「已连接模型」即生效。
-> 2. **环境变量**：按上面的 `.env.local` 方式填写，重启服务生效。
+### 模型配置（两种方式，网页设置优先）
 
-### 模型接入
-
-网页保存的配置写入 `data/settings.json`（已 gitignore，不入库），由 `src/lib/settings.ts` 读取；只有服务端持有完整 Key，`GET /api/settings` 只返回掩码（如 `sk-…3456`），页面不回显完整内容。清除网页配置后会回退到环境变量；两者都没有时进入演示模式。
-
-`.env.local` 示例（任一 OpenAI 兼容服务）：
+1. **网页内配置（推荐）**：打开页面 → 左下角「模型设置」（或首页底部「配置 API Key 启用真实生成」）→ 点服务商快捷填入 → 填 Key → 保存并启用。立即生效，无需重启。
+2. **环境变量**：在 `.env.local` 里配置：
 
 ```bash
-# OpenAI
 OPENAI_API_KEY=sk-...
 OPENAI_BASE_URL=https://api.openai.com/v1
 OPENAI_MODEL=gpt-4o-mini
-
-# DeepSeek（示例）
-# OPENAI_BASE_URL=https://api.deepseek.com/v1
-# OPENAI_MODEL=deepseek-chat
-
-# OpenRouter（示例）
-# OPENAI_BASE_URL=https://openrouter.ai/api/v1
-# OPENAI_MODEL=openai/gpt-4o-mini
+# 可选：生成多文件 React 工程需要的输出 token 上限，默认 8192
+OPENAI_MAX_TOKENS=8192
 ```
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `OPENAI_API_KEY` | 空 | 为空则进入演示模式 |
-| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | 任意 OpenAI 兼容网关 |
+| `OPENAI_API_KEY` | 空 | 为空则进入演示模式（除非网页设置里保存了 Key） |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | 任意 OpenAI 兼容网关，如 `https://api.deepseek.com/v1` |
 | `OPENAI_MODEL` | `gpt-4o-mini` | 生成模型 |
-| `FLINT_DATA_DIR` | `<项目>/data` | 数据文件目录 |
-| `DATABASE_URL`（或 `POSTGRES_URL`） | 空 | 配置后使用 Postgres 存储（表自动创建）；本地未配置时回退 JSON 文件 |
+| `OPENAI_MAX_TOKENS` | `8192` | 单次生成最大输出 token |
+| `FLINT_DATA_DIR` | `<项目>/data` | 本地 JSON 数据文件 / `settings.json` 目录 |
+| `DATABASE_URL`（或 `POSTGRES_URL`） | 空 | 配置后使用 Postgres 存储（表自动创建）；Vercel + Neon 会自动注入 |
 
-> 演示模式只内置 5 个模板 + 改主色指令，用于无 Key 时验证链路；配置模型后才是完整的 AI 生成体验。
+> 演示模式内置的是多文件 React 工程：输入含「2048」会得到 2048 游戏工程，其余需求得到待办清单工程（均为 8 个文件）。演示模式不调用模型；配置有效 Key 后才是真实 AI 生成。若模型的 Key 失效，接口会明确返回「模型接口鉴权失败，请在页面左下角模型设置中更新有效的 Key」。
 
 ## 架构
 
 ```
 ┌──────────────────────────── 浏览器 ────────────────────────────┐
-│  首页（Landing）── 工作台（ChatPanel + PreviewPane + History）   │
+│  首页（Landing）── 工作台（ChatPanel + PreviewPane + 抽屉）      │
+│  PreviewPane ── usePreview ── browserCompiler                   │
+│    ├─ kind=html  → 直接渲染历史单文件 HTML                       │
+│    └─ kind=react → esbuild-wasm 打包多文件工程 → iframe srcDoc    │
+│                     react/react-dom → /vendor/*.js（React 18 UMD）│
 └───────────────────────────────┬────────────────────────────────┘
                                 │ fetch /api/*
 ┌───────────────────────────────▼────────────────────────────────┐
 │                      Next.js（App Router）                       │
-│  /api/generate     生成/迭代：调模型 → 解析 JSON → 落库 → 返回     │
+│  /api/generate     生成/迭代：调模型 → 解析校验 → 落库 → 返回      │
 │  /api/projects     列表 / 创建 / 详情 / 改名 / 删除               │
 │  /api/projects/[id]/restore    回滚到某个快照                    │
 │  /api/projects/[id]/share      生成 / 关闭只读分享                │
-│  /share/[slug]     公开只读预览页                                │
+│  /share/[slug]     公开只读预览页（客户端编译 React 工程）        │
 └───────────────┬─────────────────────────────┬──────────────────┘
                 │                             │
-        ┌───────▼────────┐         ┌──────────────────────┐
-        │  src/lib/llm   │         │ store.ts + db.ts     │
-        │ fetch 模型接口  │         │ 本地 JSON / Postgres  │
-        │ + 严格 JSON 解析│         │ 由 DATABASE_URL 切换  │
-        │ + 演示模式回退  │         └──────────────────────┘
+        ┌───────▼────────┐         ┌──────────▼───────────────┐
+        │  src/lib/llm   │         │ store.ts + db.ts          │
+        │ fetch 模型接口  │         │ 本地 JSON / Postgres      │
+        │ 严格 JSON 校验  │         │ 由 DATABASE_URL 切换       │
+        │ 演示模式回退    │         └──────────────────────────┘
         └────────────────┘
 ```
 
 **一次生成的完整链路**
 
 1. 前端 `POST /api/generate { prompt, projectId? }`
-2. 路由取项目当前快照的 HTML（无项目则视为新应用）
-3. `generateApp()`：有 Key 走模型（`response_format: json_object`，失败自动去掉该参数重试；解析失败带错误提示重试一次）；无 Key 走演示模式
-4. 模型返回 `{ title, summary, html }`，服务端校验 html 完整性
-5. 成功后才落库：追加 user / assistant 消息 + 新快照，更新 `currentSnapshotId`；新项目用 `title` 命名
-6. 前端拿到完整项目，iframe 重新渲染，侧边栏列表刷新
+2. 路由取项目当前快照（`kind` + `files` / `entry`；首版为空）
+3. `generateApp()`：有可用模型配置走 `/chat/completions`（`response_format: json_object` + `max_tokens`，400 时自动降级参数组合；解析/校验失败带原因重试一次）；否则走演示模式
+4. 模型返回 `{ title, summary, kind: "react", entry, files[] }`，服务端校验文件数组、入口文件与内容
+5. 成功后才落库：新快照保存 `kind: "react"`、`files`、`entry`、`html: ""`（旧快照可能仍为单文件 HTML）；追加 user / assistant 消息
+6. 前端拿到完整项目 → `usePreview` → `compileReactProject()`：esbuild-wasm 虚拟文件系统解析相对导入 → 打包成 IIFE + CSS → 拼装 iframe HTML；完成后渲染，失败则显示可读编译错误
+7. 交互数据由生成应用自己用 `localStorage` 保存
 
 **数据模型**
 
 ```ts
 Project   { id, title, createdAt, updatedAt, messages[], snapshots[], currentSnapshotId, shareSlug }
 Message   { id, role: "user" | "assistant", content, createdAt }
-Snapshot  { id, html, label, createdAt }
+Snapshot  { id, kind?: "html" | "react", html, files?: [{ path, content }], entry?, label, createdAt }
 ```
 
 ## 项目结构
 
 ```
+public/
+  esbuild.wasm                      浏览器内编译器的 wasm（来自 esbuild-wasm）
+  vendor/react.production.min.js    React 18.3.1 UMD
+  vendor/react-dom.production.min.js
+scripts/
+  prepare-runtime.mjs               把上面三个文件从 node_modules 复制到 public/
+  smoke.mjs                         API 层冒烟测试（不依赖浏览器与 Key）
+  e2e-react.mjs                     真实浏览器端到端测试（多文件 React 编译/交互/文件抽屉/分享/迭代）
 src/
   app/
-    page.tsx                 首页（读取 ?p= 项目 id，交给客户端工作台）
-    layout.tsx               元信息与全局样式
-    globals.css              全部界面样式
-    icon.svg                 favicon
-    share/[slug]/page.tsx    只读分享页
-    api/
-      generate/route.ts        生成 / 迭代
-      settings/route.ts        模型设置读取 / 保存 / 清除
-      projects/route.ts        列表 / 创建
-      projects/[id]/route.ts   详情 / 改名 / 删除
-      projects/[id]/restore/route.ts  版本回滚
-      projects/[id]/share/route.ts    分享开关
+    page.tsx / layout.tsx / globals.css / icon.svg
+    share/[slug]/page.tsx           只读分享页（取当前快照，交给客户端编译）
+    api/generate/route.ts           生成 / 迭代
+    api/settings/route.ts           模型设置读取 / 保存 / 清除
+    api/projects/route.ts           列表 / 创建
+    api/projects/[id]/route.ts      详情 / 改名 / 删除
+    api/projects/[id]/restore/route.ts  版本回滚
+    api/projects/[id]/share/route.ts    分享开关
   components/
-    Workbench.tsx            顶层状态机：加载、生成、选择、删除、回滚、分享
-    Landing.tsx              首页 Hero + 输入框 + 示例
-    Sidebar.tsx              项目列表
-    ChatPanel.tsx            对话区
-    PreviewPane.tsx          预览工具栏 + iframe + 版本历史抽屉
-    GeneratingOverlay.tsx    生成中状态
-    SettingsModal.tsx        网页内模型设置弹窗
-    icons.tsx                内联 SVG 图标
+    Workbench.tsx                   顶层状态机
+    Landing.tsx / Sidebar.tsx / ChatPanel.tsx
+    PreviewPane.tsx                 预览工具栏 + iframe + 版本/文件抽屉 + 编译状态
+    SharedPreview.tsx               分享页客户端预览
+    usePreview.ts                   快照 → 编译结果（按快照 id 缓存）
+    SettingsModal.tsx / GeneratingOverlay.tsx / icons.tsx
   lib/
-    types.ts                 数据模型
-    db.ts                    Postgres 连接池 + 自动建表（配置 DATABASE_URL 后启用）
-    store.ts                 存储层：本地 JSON 文件 / Postgres 双后端
-    llm.ts                   模型调用 + 提示词 + 解析 + 演示模式回退
-    templates.ts             演示模式内置模板
-    settings.ts              模型配置解析（网页设置优先，回退环境变量）
-scripts/
-  smoke.mjs                  API 层冒烟测试
-  e2e-ui.mjs                 真实浏览器端到端测试
+    types.ts                        数据模型（ProjectFile / kind / entry）
+    store.ts                        存储层：本地 JSON 文件 / Postgres 双后端
+    db.ts                           Postgres 连接池 + 自动建表
+    llm.ts                          多文件 React 提示词 + 模型调用 + 输出校验 + 重试
+    templates.ts                    演示模式的多文件 React 工程（待办 / 2048）
+    browserCompiler.ts              浏览器内 esbuild 编译 + React/JSX 运行时 shim
+    settings.ts                     模型配置解析（网页设置优先，回退环境变量）
 docs/
-  SUBMISSION.md              笔试说明文档（实现思路 / 完成度 / 后续规划）
-  screenshots/               README 截图
+  SUBMISSION.md                     笔试说明文档
+  screenshots/                      首页 / 多文件 React 工作台 / 文件抽屉等
 ```
 
 ## API
@@ -171,56 +164,48 @@ docs/
 | `DELETE` | `/api/settings` | 清除网页保存的配置（回退环境变量 / 演示模式） |
 | `POST` | `/api/generate` | `{ prompt, projectId? }` → `{ project, mode }`；不带 `projectId` 且成功时创建新项目 |
 | `GET` | `/api/projects` | 项目摘要列表（按更新时间倒序） |
-| `POST` | `/api/projects` | `{ title? }` 创建空项目（UI 未直接使用，留给集成） |
+| `POST` | `/api/projects` | `{ title? }` 创建空项目 |
 | `GET` | `/api/projects/:id` | 项目全量（消息 + 全部快照） |
 | `PATCH` | `/api/projects/:id` | `{ title }` 重命名 |
 | `DELETE` | `/api/projects/:id` | 删除项目 |
 | `POST` | `/api/projects/:id/restore` | `{ snapshotId }` 回滚当前版本 |
-| `POST` | `/api/projects/:id/share` | 生成（或复用）分享标识，返回 `{ shareSlug }` |
+| `POST` | `/api/projects/:id/share` | 生成（或复用）分享标识 |
 | `DELETE` | `/api/projects/:id/share` | 关闭分享 |
-| `GET` | `/share/:slug` | 只读分享页（iframe 渲染当前版本） |
-
-错误统一返回 `{ error: string }`；生成接口对模型错误返回 502 并带中文提示。
+| `GET` | `/share/:slug` | 只读分享页（客户端编译并渲染当前版本） |
 
 ## 测试
 
-需要先启动服务（默认 `http://127.0.0.1:3000`，可用参数指定其他地址）：
-
 ```bash
-pnpm build && pnpm start          # 默认监听 3000
+pnpm build && pnpm start            # 另开一个终端，服务默认 http://127.0.0.1:3000
 
-# API 冒烟：5 个模板生成、HTML/JS 语法校验、迭代、回滚、分享、校验与删除
+# API 冒烟（演示模式）：多文件 React 输出结构、迭代、回滚、分享、校验、删除
 node scripts/smoke.mjs http://127.0.0.1:3000
 
 # 真实浏览器 E2E（系统 Chrome，可用 CHROME_PATH 覆盖）
-node scripts/e2e-ui.mjs http://127.0.0.1:3000
+# 生成多文件 React → esbuild-wasm 编译 → iframe 内新增待办并刷新持久化 → 文件抽屉 → 2048 可玩 → 分享页 → 迭代
+node scripts/e2e-react.mjs http://127.0.0.1:3000
 ```
 
-当前两条测试均通过，覆盖：
+已验证通过：
 
-- 首页渲染、模板填入、生成并渲染 iframe
-- iframe 内真实交互（新增待办）与刷新后 `localStorage` 持久化
-- 对话迭代产生新版本、主色变更生效、旧快照不变
-- 版本历史列表、回滚、当前标记
-- 分享链接生成与 `/share/:slug` 可访问
-- 刷新后项目 / 消息 / 当前版本恢复
-- 删除项目与 404
+- 本地临时 PostgreSQL 18 集群 + 冒烟测试：Postgres 存储路径（自动建表、设置读写、项目 CRUD/回滚/分享）
+- 多文件 React 演示工程：浏览器内 esbuild-wasm 编译、iframe 交互、`localStorage` 持久化、文件抽屉、zip 下载、分享页编译、版本迭代
+- live 模式（本地 mock `/chat/completions` 返回多文件 React JSON）：请求参数、输出解析、迭代请求携带当前完整工程
+- Vercel + Neon 生产部署与 Git 自动部署
 
 ## 部署
 
-**线上实例**：https://flint-plum.vercel.app （Vercel + Neon Postgres，真实模型走服务器环境变量里的 DeepSeek 配置）
+**线上实例**：https://flint-plum.vercel.app （Vercel + Neon Postgres）
 
 > 已开启 Git 自动部署：推送到 GitHub 的 `main` 分支会自动触发 Vercel 生产部署。
 
-**推荐：Vercel（或任意 Node 托管）**
+**Vercel 部署步骤**
 
 1. 把仓库推到 GitHub 并设为 public（本仓库：https://github.com/YT-Proteus-bot/flint）；
-2. Vercel → Add New → Project → 导入仓库，框架自动识别 Next.js；
-3. 在项目 Storage / Marketplace 中添加 Neon（Postgres）并连接到项目，Vercel 会自动注入 `DATABASE_URL`、`POSTGRES_URL` 等环境变量；`src/lib/db.ts` 检测到后自动建表并切到数据库存储（未配置时回退本地 JSON 文件，适合本地开发）；
-4. 配置环境变量 `OPENAI_API_KEY`（以及可选的 `OPENAI_BASE_URL`、`OPENAI_MODEL`）；也可以部署后在页面「模型设置」里填，线上会存到数据库 `flint_settings` 表；
-5. 部署完成后即可访问。
-
-CLI 流程：`vercel link` → `vercel install neon` → `vercel env add ...` → `vercel deploy --prod`。
+2. Vercel 导入仓库，框架自动识别 Next.js；`public/esbuild.wasm` 与 `public/vendor/*.js` 随仓库部署为静态资源；
+3. 在项目 Storage / Marketplace 中添加 Neon（Postgres）并连接，Vercel 自动注入 `DATABASE_URL` / `POSTGRES_URL`；`src/lib/db.ts` 自动建表并切到数据库存储；
+4. 配置环境变量 `OPENAI_API_KEY`（以及 `OPENAI_BASE_URL`、`OPENAI_MODEL`、`OPENAI_MAX_TOKENS`）；也可以部署后在页面「模型设置」里填（线上存到 `flint_settings` 表）；
+5. 部署完成后访问生产域名即可。
 
 **自托管 / VPS**
 
@@ -232,12 +217,8 @@ FLINT_DATA_DIR=/var/lib/flint OPENAI_API_KEY=... PORT=3000 pnpm start
 
 ## 已知限制
 
-- 生成物为单文件 HTML（内联 CSS/JS），不支持生成带构建流程的多文件 React 工程；
-- 生成是非流式，长任务需要等待 15–40 秒（前端有阶段提示）；
-- 预览 iframe 加了 `allow-same-origin` 以支持生成应用用 `localStorage`，意味着生成代码与主站同源；演示场景可接受，生产环境应把预览放到独立子域；
-- 无账号体系，任何拿到链接的人都能看到项目列表与分享页；
-- 本地 JSON 文件存储适合单机演示；线上已使用 Postgres（Neon），连接池按函数实例复用（max 5）。
-
-## 后续规划
-
-见 [docs/SUBMISSION.md](docs/SUBMISSION.md) 第 3 节（按 P0 / P1 / P2 排了优先级）。
+- 生成的 React 工程只允许 `react` / `react-dom` 与工程内相对导入；不支持第三方 npm 依赖（这是为了保证浏览器内无需安装即可打包预览）；生成的 `package.json` 仅用于展示/下载，不参与依赖安装
+- 工程在浏览器内用 esbuild-wasm 编译：首次加载需下载约 14MB wasm；若生成代码编译失败，预览区会展示文件:行:列 与原因，可让对话继续修复
+- 生成是非流式，较长工程通常需要 20–60 秒（前端有阶段提示）；`maxDuration = 120`，免费套餐超时可能被平台截断
+- 预览 iframe 为了 `localStorage` 持久化采用同源沙箱，生产环境建议迁移到独立子域；公开部署无访问口令，任何知道链接的人都能访问
+- 旧的单文件 HTML 快照仍可预览（向后兼容），但新的模型生成统一输出多文件 React 工程
